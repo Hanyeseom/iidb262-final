@@ -1,17 +1,16 @@
-/* W4 @layer: reset을 가장 낮은 레이어로 → 내 규칙이 항상 이김 */
 @import url('reset.css') layer(reset);
 @layer reset, tokens, base, layout, responsive;
 
 @layer tokens {
   :root {
-    --wdth: 100; --wght: 500;              /* JS가 바꿈: 창 너비 → 폭, 커서 높이 → 굵기 */
-    --huge: 5rem; --mid: 1.375rem; --small: .8125rem;   /* W3 rem: 창 크기와 무관한 고정 크기 */
-    --lh-tight: 1.2; --lh-body: 1.4;       /* 위계별 행간 */
-    --yellow: oklch(0.93 0.17 105);        /* W11 OKLCH */
+    --wdth: 100; --wght: 500;
+    --huge: 5rem; --mid: 1.375rem; --small: .8125rem;
+    --lh-tight: 1.2; --lh-body: 1.4;
+    --yellow: oklch(0.93 0.17 105);
     --grey: oklch(0.78 0.01 270);
     --ink: oklch(0.18 0 0);
-    --s1: .5rem; --s2: 1rem; --s3: 1.5rem; --s4: 2rem;  /* 8px 간격 규칙 */
-  }
+    --s1: .5rem; --s2: 1rem; --s3: 1.5rem; --s4: 2rem;
+  }%
 }
 
 @layer base {
@@ -24,7 +23,7 @@
 }
 
 @layer layout {
-  /* W5 Grid 영역: 원작의 네모들을 상자로 (기본 = 세로형 태블릿) */
+  /* 네모 배치 */
   .poster {
     min-height: 100svh;
     display: grid;
@@ -39,12 +38,11 @@
   .date { grid-area: date; }
   .mail { grid-area: mail; --bg: linear-gradient(var(--yellow), var(--grey)); }
   .foot { grid-area: foot; }
-
-  /* 색 면은 별도 층(.bg): 배치가 바뀔 때 이 층이 줄고 늘며 모핑 */
+  /* 색 면 */
   .panel { padding: var(--s3); min-width: 0; position: relative; isolation: isolate; }
   .bg { position: absolute; inset: 0; z-index: -1; background: var(--bg, var(--yellow)); transform-origin: 0 0;
         box-shadow: inset 0 0 0 .5px oklch(0.18 0 0 / .12); }
-
+  /* 제목·로고 */
   .title-box { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: start; gap: var(--s2); }
   .logo { display: flex; gap: var(--s1); flex-shrink: 0; }
   .logo svg { width: var(--s4); height: var(--s4); fill: var(--ink); }
@@ -52,38 +50,35 @@
 
   .sub { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s4); }
   .day-box, .date { display: flex; flex-direction: column; justify-content: end; }
-
-  /* 큰 글자: 크기 고정, 폭·굵기만 변함. W5 flex-wrap: 글자 하나하나가 상자 */
+  /* 큰 글자 */
   .title, .big { font-size: var(--huge); line-height: var(--lh-tight); }
   .split { display: flex; flex-wrap: wrap; }
   .ch { display: inline-block; text-align: center; will-change: transform;
         font-variation-settings: 'wdth' var(--wdth), 'wght' var(--cw, var(--wght)), 'opsz' 144; }
-  /* 칸 폭은 굵은 700 기준으로 고정 → 굵기가 변해도 안 밀림 */
+  /* 굵기 고정 */
   .measuring .ch { font-variation-settings: 'wdth' var(--wdth), 'wght' 700, 'opsz' 144; }
-  .year { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: var(--s2); }   /* 2022와 시간 같은 기준선 */
-
-  /* 2단계 글자 */
-  .time, .lead, .label, .mail p, .site { font-size: var(--mid); line-height: var(--lh-tight); font-weight: 500; letter-spacing: -.01em; }   /* 22px는 살짝 좁게 */
+  .year { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: var(--s2); }
+  /* 중간 글자 */
+  .time, .lead, .label, .mail p, .site { font-size: var(--mid); line-height: var(--lh-tight); font-weight: 500; letter-spacing: -.01em; }
   .time { white-space: nowrap; }
-  .lead, .label { max-width: 26ch; }   /* W7 ch */
+  .lead, .label { max-width: 26ch; }
   .label, .site { font-weight: 600; }
   .mail p { overflow-wrap: anywhere; }
-
-  /* 하단: subgrid로 위 칸들의 글자 선과 정렬 */
+  /* 하단 */
   .foot { display: grid; grid-template-columns: subgrid; row-gap: var(--s3); align-items: start; padding-inline: 0; }
   .foot > :not(.bg) { grid-column: 2; padding-inline: var(--s3); }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s3) var(--s4); }
   .col { max-width: 48ch; }
-  .col > * + * { margin-top: var(--s1); }   /* W3 부엉이 선택자 */
+  .col > * + * { margin-top: var(--s1); }
   .col ul { list-style: none; padding: 0; }
   .col li { padding-left: 1.2em; }
-  .col li::before { content: '■'; display: inline-block; width: 1.2em; margin-left: -1.2em; }   /* 매달린 글머리: 줄 시작이 정확히 맞음 */
+  .col li::before { content: '■'; display: inline-block; width: 1.2em; margin-left: -1.2em; }
   .col::before, .site::before { content: ''; display: block; border-top: 1px solid; margin-bottom: var(--s1); }
   .readout { justify-self: end; font-variant-numeric: tabular-nums; opacity: .4; }
 }
 
 @layer responsive {
-  /* 가로로 넓은 화면 */
+  /* 넓은 화면 */
   @media (min-aspect-ratio: 5/4) {
     .poster {
       grid-template-columns: 1fr 3fr 2fr;
@@ -92,12 +87,12 @@
     }
     .title-box { align-content: start; }
     .day-box, .date { justify-content: start; }
-    /* mnac.ro↔09, 설명↔제목, Apelul↔부제·이메일 */
+
     .foot > .cols { grid-column: 2 / 4; grid-template-columns: subgrid; }
     .foot > .site, .foot > .readout { grid-column: 1; justify-self: start; }
     .site { grid-row: 1; }
   }
-  /* 좁은 화면: 기둥은 얇은 띠, 09는 날짜 위 */
+  /* 모바일 */
   @media (max-width: 640px) {
     .poster {
       grid-template-columns: var(--s4) 1fr;
@@ -109,8 +104,7 @@
     .sub { gap: var(--s3); }
   }
 }
-
-/* 리퀴드 커서: 아래 색을 반전(difference) */
+/* 커서 */
 @media (pointer: fine) {
   body { cursor: none; }
   .blob {

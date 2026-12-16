@@ -9,8 +9,6 @@
   <link rel="stylesheet" href="style/style.css">
 </head>
 <body>
-  <!-- Redesign study of the MNAC "Achiziții 2022" poster (class assignment) -->
-  <!-- 원작의 네모(색 면)를 실제 상자로 만들고, 화면 비율마다 Grid 영역 배치를 바꿈 -->
   <main class="poster">
     <div class="panel rail" aria-hidden="true"></div>
 
@@ -21,7 +19,6 @@
         <span class="split">2022</span>
       </h1>
       <div class="logo">
-        <!-- MNAC 심볼(계단형 사각) 단순화 재현 -->
         <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M0 0h40v40H24V30h8v-6H24v-8H8v24H0z"/></svg>
         <p>Muzeul<br>Național<br>de Artă<br>Contemporană</p>
       </div>
@@ -57,22 +54,18 @@
     </footer>
   </main>
 
-  <!-- 리퀴드 커서: 마우스를 늦게 따라오며 속도만큼 늘어나는 물방울 -->
   <div class="blob" aria-hidden="true"></div>
 
   <script>
     const root = document.documentElement, all = s => [...document.querySelectorAll(s)];
     const readout = document.querySelector('.readout');
     let wght = 500, wdthNow = goalWdth();
-    // 창 너비 → 글자 폭 (375px: 25 ~ 1440px: 151). 크기는 그대로
-    function goalWdth() { return 25 + Math.min(Math.max((innerWidth - 375) / 1065, 0), 1) * 126; }
+    function goalWdth() { return 25 + Math.min(Math.max((innerWidth - 375) / 1065, 0), 1) * 126; }  // 화면 너비 → 글자 폭
     const show = () => readout.textContent = `wdth ${Math.round(wdthNow)} · wght ${wght}`;
-
-    // 큰 글자를 글자 단위 상자로 (flex-wrap으로 한 글자씩 줄바꿈)
+    // 글자 쪼개기
     all('.split').forEach(el => el.innerHTML = [...el.textContent].map(c => `<span class="ch">${c}</span>`).join(''));
     const chs = all('.ch');
-
-    // 글자 칸 폭을 굵기 700으로 재서 고정 → 굵기가 변해도 위치 불변
+    // 글자 폭 고정
     function fit() {
       root.style.setProperty('--wdth', wdthNow.toFixed(1)); show();
       root.classList.add('measuring');
@@ -81,8 +74,7 @@
       root.classList.remove('measuring');
     }
     fit();
-
-    // 커서: 높이 → 전체 굵기, 근처 글자는 반대 굵기(반경 140px), 리퀴드 물방울이 따라옴
+    // 커서
     const blob = document.querySelector('.blob');
     let mx = -9999, my = -9999, x = innerWidth / 2, y = innerHeight / 2;
     addEventListener('pointermove', e => {
@@ -93,15 +85,13 @@
     document.addEventListener('pointerleave', () => { mx = my = -9999; blob.style.opacity = 0; });
     addEventListener('pointerover', e => blob.classList.toggle('big-blob', !!e.target.closest('h1, .big, .mail, .site, .logo')));
     const tick = () => {
-      chs.forEach(c => {
+      chs.forEach(c => {  // 굵기 반전
         const r = c.getBoundingClientRect();
         const f = Math.max(0, 1 - Math.hypot(r.left + r.width / 2 - mx, r.top + r.height / 2 - my) / 140);
-        const k = f * f * (3 - 2 * f);                         // 부드러운 감쇠
+        const k = f * f * (3 - 2 * f);
         k ? c.style.setProperty('--cw', Math.round(wght + (850 - 2 * wght) * k)) : c.style.removeProperty('--cw');
       });
-      // 자간 보정: 칸 폭(700 기준)은 그대로 두고, 지금 굵기의 실제 글자 폭만큼 왼쪽으로 붙여 간격을 고르게
-      // (translate 속성만 써서 줄바꿈·배치는 안 변함)
-      let shift = 0, line = null;
+      let shift = 0, line = null;  // 자간
       chs.forEach(c => {
         if (c.parentElement !== line?.el || c.offsetTop !== line.top) { line = { el: c.parentElement, top: c.offsetTop }; shift = 0; }
         const rng = document.createRange(); rng.selectNodeContents(c);
@@ -109,36 +99,34 @@
         c.style.translate = `${-(shift + gap / 2)}px 0`;
         shift += gap;
       });
-      if (mx > -9999) {
-        const vx = (mx - x) * .18, vy = (my - y) * .18;        // 끈적하게 따라감
+      if (mx > -9999) {  // 리퀴드 커서
+        const vx = (mx - x) * .18, vy = (my - y) * .18;
         x += vx; y += vy;
-        const s = Math.min(Math.hypot(vx, vy) / 30, .6);       // 빠를수록 늘어남
+        const s = Math.min(Math.hypot(vx, vy) / 30, .6);
         blob.style.transform = `translate(${x}px, ${y}px) rotate(${Math.atan2(vy, vx)}rad) scale(${1 + s}, ${1 - s * .6})`;
       }
       requestAnimationFrame(tick);
     };
     tick();
-
-    // 칸 모핑(FLIP): 색 면(.bg)과 글자가 지금 보이는 곳에서 새 자리로 'ㄱ'자 경로로 이동 (대각선 없음)
+    // 칸 움직임
     const panels = all('.panel');
     const bgs = panels.map(p => p.insertBefore(Object.assign(document.createElement('i'), { className: 'bg' }), p.firstChild));
     const texts = all('.ch, .col, .time, .lead, .label, .site, .mail p, .logo');
     const prev = new Map();
     const mat = el => new DOMMatrixReadOnly(getComputedStyle(el).transform.replace('none', ''));
     const box = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height }; };
-    const layout = el => {   // 변형을 뺀 실제 자리 (색 면은 부모 칸 상자)
+    const layout = el => {
       if (el.classList.contains('bg')) return box(el.parentElement);
       const b = box(el), t = mat(el); return { x: b.x - t.e, y: b.y - t.f, w: b.w, h: b.h };
     };
     const seen = el => { const o = prev.get(el), t = mat(el); return { x: o.x + t.e, y: o.y + t.f, w: o.w * t.a, h: o.h * t.d }; };
-    // 두 구간 이동: 각 구간마다 부드럽게 출발·정지
     const move = (el, from, mid, delay = 0) => {
       el.getAnimations().forEach(a => a.cancel());
       const LEG = 'cubic-bezier(.45,0,.15,1)';
       el.animate([{ transform: from, easing: LEG }, { transform: mid, offset: .5, easing: LEG }, { transform: 'none' }],
                  { duration: 750, fill: 'backwards', delay });
     };
-
+    // 배치 바뀔 때
     const step = () => {
       const seenBg = bgs.map(seen), seenTx = texts.map(seen);
       fit();
@@ -146,7 +134,7 @@
         const o = prev.get(b), n = layout(b), s = seenBg[i];
         prev.set(b, n);
         const j = Math.abs(n.x - o.x) > 40 || Math.abs(n.y - o.y) > 40 || Math.abs(n.w - o.w) > 60 || Math.abs(n.h - o.h) > 60;
-        if (j && n.w > 1 && n.h > 1)   // 가로 위치·폭 → 세로 위치·높이
+        if (j && n.w > 1 && n.h > 1)
           move(b, `translate(${s.x - n.x}px, ${s.y - n.y}px) scale(${s.w / n.w}, ${s.h / n.h})`,
                   `translate(0px, ${s.y - n.y}px) scale(1, ${s.h / n.h})`, i * 30);
         return j;
@@ -155,15 +143,14 @@
         const o = prev.get(el), n = layout(el), s = seenTx[k], i = panels.indexOf(el.closest('.panel'));
         const dx = s.x - n.x, dy = s.y - n.y;
         prev.set(el, n);
-        if (jumped[i]) {   // 칸이 바뀐 글자: 칸과 같이 가로 → 세로
+        if (jumped[i]) {
           if (Math.hypot(dx, dy) > .5) move(el, `translate(${dx}px, ${dy}px)`, `translate(0px, ${dy}px)`, i * 30);
-        } else if (Math.abs(n.y - o.y) > 4 || Math.abs(n.x - o.x) > 60) {   // 줄바꿈된 글자: 세로 → 가로
+        } else if (Math.abs(n.y - o.y) > 4 || Math.abs(n.x - o.x) > 60) {
           move(el, `translate(${dx}px, ${dy}px)`, `translate(${dx}px, 0px)`);
         }
       });
     };
-
-    // 글자 폭도 창 크기를 천천히 따라감: 매 프레임 확인하므로 resize 이벤트가 필요 없음
+    // 창 크기
     let lastW = innerWidth, lastH = innerHeight;
     const settle = () => {
       if (prev.size && (innerWidth !== lastW || innerHeight !== lastH || wdthNow !== goalWdth())) {
@@ -177,6 +164,6 @@
     };
     settle();
     document.fonts.ready.then(() => { fit(); bgs.forEach(b => prev.set(b, layout(b))); texts.forEach(el => prev.set(el, box(el))); });
-  </script>
+</script>
 </body>
 </html>
