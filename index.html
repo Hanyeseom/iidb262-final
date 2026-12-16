@@ -61,172 +61,122 @@
   <div class="blob" aria-hidden="true"></div>
 
   <script>
-    const root = document.documentElement;
-    const out = document.querySelector('.readout');
-    let wdth = 100, wght = 500;
-    const show = () => out.textContent = `wdth ${wdth} · wght ${wght}`;
+    const root = document.documentElement, all = s => [...document.querySelectorAll(s)];
+    const readout = document.querySelector('.readout');
+    let wght = 500, wdthNow = goalWdth();
+    // 창 너비 → 글자 폭 (375px: 25 ~ 1440px: 151). 크기는 그대로
+    function goalWdth() { return 25 + Math.min(Math.max((innerWidth - 375) / 1065, 0), 1) * 126; }
+    const show = () => readout.textContent = `wdth ${Math.round(wdthNow)} · wght ${wght}`;
 
-    // 화면 너비 → 글자 폭 (크기는 그대로, 몸만 좁아지고 넓어짐)
-    const targetWdth = () => 25 + Math.min(Math.max((innerWidth - 375) / 1065, 0), 1) * 126;
-    let wdthNow = targetWdth();
-    const fit = () => {
-      wdth = Math.round(wdthNow);
+    // 큰 글자를 글자 단위 상자로 (flex-wrap으로 한 글자씩 줄바꿈)
+    all('.split').forEach(el => el.innerHTML = [...el.textContent].map(c => `<span class="ch">${c}</span>`).join(''));
+    const chs = all('.ch');
+
+    // 글자 칸 폭을 굵기 700으로 재서 고정 → 굵기가 변해도 위치 불변
+    function fit() {
       root.style.setProperty('--wdth', wdthNow.toFixed(1)); show();
-      lockWidths();
-    };
-    // 글자 칸 폭을 가장 굵은 굵기(800)로 측정해 고정
-    function lockWidths() {
-      const chs = document.querySelectorAll('.ch');
-      if (!chs.length) return;
       root.classList.add('measuring');
       chs.forEach(c => c.style.width = '');
-      const ws = [...chs].map(c => c.getBoundingClientRect().width);
-      chs.forEach((c, i) => c.style.width = ws[i] + 'px');
+      chs.map(c => c.getBoundingClientRect().width).forEach((w, i) => chs[i].style.width = w + 'px');
       root.classList.remove('measuring');
     }
     fit();
 
-    // 커서 높이 → 큰 글자 굵기 (100 아주 얇게 ~ 800 아주 굵게)
-    // 글자 칸 폭은 기준 굵기로 고정해 두므로, 굵기가 변해도 줄바꿈·위치는 흔들리지 않음
+    // 커서: 높이 → 전체 굵기, 근처 글자는 반대 굵기(반경 140px), 리퀴드 물방울이 따라옴
+    const blob = document.querySelector('.blob');
+    let mx = -9999, my = -9999, x = innerWidth / 2, y = innerHeight / 2;
     addEventListener('pointermove', e => {
-      wght = Math.round(150 + (1 - e.clientY / innerHeight) * 550);
+      mx = e.clientX; my = e.clientY; blob.style.opacity = 1;
+      wght = Math.round(150 + (1 - my / innerHeight) * 550);
       root.style.setProperty('--wght', wght); show();
     });
-
-    // 큰 글자를 글자 단위 상자로 → 한 글자씩 다음 줄로 (flex-wrap)
-    document.querySelectorAll('.split').forEach(el => {
-      el.innerHTML = [...el.textContent].map(c => `<span class="ch">${c}</span>`).join('');
-    });
-
-    // 커서 근처 글자만 굵기 반전: 전체가 굵으면 근처는 얇게, 전체가 얇으면 근처는 굵게
-    // 거리가 가까울수록 많이 반전 (반경 140px, 부드럽게 줄어듦)
-    const R = 140;
-    let px = -9999, py = -9999, inv = false;
-    addEventListener('pointermove', e => {
-      px = e.clientX; py = e.clientY;
-      if (!inv) { inv = true; requestAnimationFrame(invert); }
-    });
-    document.addEventListener('pointerleave', () => { px = py = -9999; requestAnimationFrame(invert); });
-    function invert() {
-      inv = false;
-      const base = wght, opposite = 850 - wght;   // 150↔700 범위에서 반대 굵기
-      document.querySelectorAll('.ch').forEach(c => {
+    document.addEventListener('pointerleave', () => { mx = my = -9999; blob.style.opacity = 0; });
+    addEventListener('pointerover', e => blob.classList.toggle('big-blob', !!e.target.closest('h1, .big, .mail, .site, .logo')));
+    const tick = () => {
+      chs.forEach(c => {
         const r = c.getBoundingClientRect();
-        const d = Math.hypot(r.left + r.width / 2 - px, r.top + r.height / 2 - py);
-        const f = Math.max(0, 1 - d / R);
-        const k = f * f * (3 - 2 * f);             // 부드러운 감쇠
-        if (k > 0) c.style.setProperty('--cw', Math.round(base + (opposite - base) * k));
-        else c.style.removeProperty('--cw');
+        const f = Math.max(0, 1 - Math.hypot(r.left + r.width / 2 - mx, r.top + r.height / 2 - my) / 140);
+        const k = f * f * (3 - 2 * f);                         // 부드러운 감쇠
+        k ? c.style.setProperty('--cw', Math.round(wght + (850 - 2 * wght) * k)) : c.style.removeProperty('--cw');
       });
-    }
-
-    // 리퀴드 커서: 위치는 천천히 따라가고(lerp), 빠를수록 진행 방향으로 늘어남
-    const blob = document.querySelector('.blob');
-    if (matchMedia('(pointer: fine)').matches) {
-      let mx = innerWidth / 2, my = innerHeight / 2, x = mx, y = my, vx = 0, vy = 0;
-      addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; blob.style.opacity = 1; });
-      document.addEventListener('pointerleave', () => blob.style.opacity = 0);
-      const hoverable = 'h1, .big, .mail, .site, .logo';
-      addEventListener('pointerover', e => blob.classList.toggle('big-blob', !!e.target.closest(hoverable)));
-      const tick = () => {
-        vx = (mx - x) * .18; vy = (my - y) * .18;      // 따라가는 속도 (낮을수록 끈적)
+      // 자간 보정: 칸 폭(700 기준)은 그대로 두고, 지금 굵기의 실제 글자 폭만큼 왼쪽으로 붙여 간격을 고르게
+      // (translate 속성만 써서 줄바꿈·배치는 안 변함)
+      let shift = 0, line = null;
+      chs.forEach(c => {
+        if (c.parentElement !== line?.el || c.offsetTop !== line.top) { line = { el: c.parentElement, top: c.offsetTop }; shift = 0; }
+        const rng = document.createRange(); rng.selectNodeContents(c);
+        const gap = c.offsetWidth - rng.getBoundingClientRect().width;
+        c.style.translate = `${-(shift + gap / 2)}px 0`;
+        shift += gap;
+      });
+      if (mx > -9999) {
+        const vx = (mx - x) * .18, vy = (my - y) * .18;        // 끈적하게 따라감
         x += vx; y += vy;
-        const speed = Math.min(Math.hypot(vx, vy) / 30, .6);
-        const angle = Math.atan2(vy, vx) * 180 / Math.PI;
-        blob.style.transform =
-          `translate(${x}px, ${y}px) rotate(${angle}deg) scale(${1 + speed}, ${1 - speed * .6})`;
-        requestAnimationFrame(tick);
-      };
-      tick();
-    }
-
-    // 칸 모핑: 칸의 색 면(.bg)이 이전 크기·위치에서 새 크기·위치로 '줄어들며/늘어나며' 변함
-    // 글자들은 지금 보이는 곳에서 새 자리로 이어서 이동 (FLIP)
-    const panels = [...document.querySelectorAll('.panel')];
-    panels.forEach(p => p.prepend(Object.assign(document.createElement('i'), { className: 'bg' })));
-    const bgs = panels.map(p => p.firstElementChild);
-    const texts = [...document.querySelectorAll('.ch, .col, .time, .lead, .label, .site, .mail p, .logo')];
-    const panelIndex = el => panels.indexOf(el.closest('.panel'));
-    const box = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height }; };
-    const prev = new Map();
-    const snap = () => { bgs.forEach(b => prev.set(b, box(b.parentElement))); texts.forEach(el => prev.set(el, box(el))); };
-    // 각 구간(가로/세로)이 부드럽게 출발·정지하도록 구간마다 감속 곡선, 모든 칸 같은 시간
-    const LEG = 'cubic-bezier(.45,0,.15,1)';
-    const EASE = { duration: 750, easing: 'linear', fill: 'backwards' };
-    // 대각선 이동 금지: 가로 → 세로 순서로 'ㄱ'자 경로 (그리드처럼 반듯하게)
-
-    const m = el => { const s = getComputedStyle(el).transform; return s === 'none' ? new DOMMatrixReadOnly() : new DOMMatrixReadOnly(s); };
-    // 변형을 뺀 실제 레이아웃 상자 (색 면은 부모 칸 상자 그대로)
-    const layout = el => {
-      if (el.classList.contains('bg')) return box(el.parentElement);
-      const r = box(el), t = m(el); return { x: r.x - t.e, y: r.y - t.f, w: r.w, h: r.h };
+        const s = Math.min(Math.hypot(vx, vy) / 30, .6);       // 빠를수록 늘어남
+        blob.style.transform = `translate(${x}px, ${y}px) rotate(${Math.atan2(vy, vx)}rad) scale(${1 + s}, ${1 - s * .6})`;
+      }
+      requestAnimationFrame(tick);
     };
-    // 지금 '보이는' 상자 = 직전 레이아웃 + 진행 중인 변형
-    const seen = el => { const o = prev.get(el), t = m(el); return { x: o.x + t.e, y: o.y + t.f, w: o.w * t.a, h: o.h * t.d }; };
+    tick();
+
+    // 칸 모핑(FLIP): 색 면(.bg)과 글자가 지금 보이는 곳에서 새 자리로 'ㄱ'자 경로로 이동 (대각선 없음)
+    const panels = all('.panel');
+    const bgs = panels.map(p => p.insertBefore(Object.assign(document.createElement('i'), { className: 'bg' }), p.firstChild));
+    const texts = all('.ch, .col, .time, .lead, .label, .site, .mail p, .logo');
+    const prev = new Map();
+    const mat = el => new DOMMatrixReadOnly(getComputedStyle(el).transform.replace('none', ''));
+    const box = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height }; };
+    const layout = el => {   // 변형을 뺀 실제 자리 (색 면은 부모 칸 상자)
+      if (el.classList.contains('bg')) return box(el.parentElement);
+      const b = box(el), t = mat(el); return { x: b.x - t.e, y: b.y - t.f, w: b.w, h: b.h };
+    };
+    const seen = el => { const o = prev.get(el), t = mat(el); return { x: o.x + t.e, y: o.y + t.f, w: o.w * t.a, h: o.h * t.d }; };
+    // 두 구간 이동: 각 구간마다 부드럽게 출발·정지
+    const move = (el, from, mid, delay = 0) => {
+      el.getAnimations().forEach(a => a.cancel());
+      const LEG = 'cubic-bezier(.45,0,.15,1)';
+      el.animate([{ transform: from, easing: LEG }, { transform: mid, offset: .5, easing: LEG }, { transform: 'none' }],
+                 { duration: 750, fill: 'backwards', delay });
+    };
 
     const step = () => {
       const seenBg = bgs.map(seen), seenTx = texts.map(seen);
       fit();
-      // 칸 배치가 바뀌었는지 (위치·크기가 크게 변함)
-      const jumpedPanel = bgs.map(b => {
-        const o = prev.get(b), n = layout(b);
-        return Math.abs(n.x - o.x) > 40 || Math.abs(n.y - o.y) > 40 || Math.abs(n.w - o.w) > 60 || Math.abs(n.h - o.h) > 60;
-      });
-      bgs.forEach((b, i) => {
-        const n = layout(b);
-        // 진행 중인 모핑은 새 전환이 없으면 끝까지 둠 → 경로가 꺾이지 않음
-        if (jumpedPanel[i] && n.w > 1 && n.h > 1) {
-          const s = seenBg[i];
-          b.getAnimations().forEach(a => a.cancel());
-          // 1단계: 가로 위치·폭 → 2단계: 세로 위치·높이 (대각선 없음)
-          b.animate([
-            { transform: `translate(${s.x - n.x}px, ${s.y - n.y}px) scale(${s.w / n.w}, ${s.h / n.h})`, easing: LEG },
-            { transform: `translate(0px, ${s.y - n.y}px) scale(1, ${s.h / n.h})`, offset: .5, easing: LEG },
-            { transform: 'none' }], { ...EASE, delay: i * 30 });
-        }
+      const jumped = bgs.map((b, i) => {
+        const o = prev.get(b), n = layout(b), s = seenBg[i];
         prev.set(b, n);
+        const j = Math.abs(n.x - o.x) > 40 || Math.abs(n.y - o.y) > 40 || Math.abs(n.w - o.w) > 60 || Math.abs(n.h - o.h) > 60;
+        if (j && n.w > 1 && n.h > 1)   // 가로 위치·폭 → 세로 위치·높이
+          move(b, `translate(${s.x - n.x}px, ${s.y - n.y}px) scale(${s.w / n.w}, ${s.h / n.h})`,
+                  `translate(0px, ${s.y - n.y}px) scale(1, ${s.h / n.h})`, i * 30);
+        return j;
       });
       texts.forEach((el, k) => {
-        const o = prev.get(el), n = layout(el), i = panelIndex(el);
+        const o = prev.get(el), n = layout(el), s = seenTx[k], i = panels.indexOf(el.closest('.panel'));
+        const dx = s.x - n.x, dy = s.y - n.y;
         prev.set(el, n);
-        if (jumpedPanel[i]) {
-          // 칸이 바뀐 글자: 사라지지 않고 칸과 같은 ㄱ자 경로(가로 → 세로)로 함께 이동
-          const s = seenTx[k], dx = s.x - n.x, dy = s.y - n.y;
-          el.getAnimations().forEach(a => a.cancel());
-          if (Math.hypot(dx, dy) > .5) el.animate([
-            { transform: `translate(${dx}px, ${dy}px)`, easing: LEG },
-            { transform: `translate(0px, ${dy}px)`, offset: .5, easing: LEG },
-            { transform: 'none' }], { ...EASE, delay: i * 30 });
-          return;
+        if (jumped[i]) {   // 칸이 바뀐 글자: 칸과 같이 가로 → 세로
+          if (Math.hypot(dx, dy) > .5) move(el, `translate(${dx}px, ${dy}px)`, `translate(0px, ${dy}px)`, i * 30);
+        } else if (Math.abs(n.y - o.y) > 4 || Math.abs(n.x - o.x) > 60) {   // 줄바꿈된 글자: 세로 → 가로
+          move(el, `translate(${dx}px, ${dy}px)`, `translate(${dx}px, 0px)`);
         }
-        const wrapped = Math.abs(n.y - o.y) > 4 || Math.abs(n.x - o.x) > 60;
-        if (!wrapped) return;                       // 줄이 안 바뀌면 진행 중인 이동은 끝까지 둠
-        el.getAnimations().forEach(a => a.cancel());
-        const s = seenTx[k], dx = s.x - n.x, dy = s.y - n.y;
-        // 줄바꿈된 글자: 세로 먼저 → 가로 (대각선 없음)
-        el.animate([
-          { transform: `translate(${dx}px, ${dy}px)`, easing: LEG },
-          { transform: `translate(${dx}px, 0px)`, offset: .5, easing: LEG },
-          { transform: 'none' }], EASE);
       });
     };
-    // 글자 폭(wdth)도 창 크기를 즉시 따라가지 않고 천천히 따라감 → 눈이 편한 변형
-    let running = false, again = false;   // again: 진행 중에 또 크기가 바뀌면 한 번 더
+
+    // 글자 폭도 창 크기를 천천히 따라감: 매 프레임 확인하므로 resize 이벤트가 필요 없음
+    let lastW = innerWidth, lastH = innerHeight;
     const settle = () => {
-      if (!innerWidth) { running = false; return; }   // 크기 0인 순간은 건너뜀
-      const goal = targetWdth();
-      wdthNow += (goal - wdthNow) * .12;
-      if (Math.abs(goal - wdthNow) < .2) wdthNow = goal;
-      try { step(); } catch (err) { console.warn(err); }   // 오류가 나도 멈추지 않음
-      if (wdthNow !== goal || again) { again = false; requestAnimationFrame(settle); } else running = false;
+      if (prev.size && (innerWidth !== lastW || innerHeight !== lastH || wdthNow !== goalWdth())) {
+        lastW = innerWidth; lastH = innerHeight;
+        const goal = goalWdth();
+        wdthNow += (goal - wdthNow) * .12;
+        if (Math.abs(goal - wdthNow) < .2) wdthNow = goal;
+        step();
+      }
+      requestAnimationFrame(settle);
     };
-    // 창 크기 변화 감지 (ResizeObserver: resize 이벤트보다 확실함)
-    const start = () => { if (!prev.size) return; if (running) { again = true; return; } running = true; settle(); };   // 첫 측정 전에는 무시
-    let late;
-    const kick = () => { start(); clearTimeout(late); late = setTimeout(start, 200); };  // 크기 확정 후 한 번 더
-    addEventListener('resize', kick);
-    new ResizeObserver(kick).observe(document.documentElement);
-    document.fonts.ready.then(() => { lockWidths(); snap(); });
+    settle();
+    document.fonts.ready.then(() => { fit(); bgs.forEach(b => prev.set(b, layout(b))); texts.forEach(el => prev.set(el, box(el))); });
   </script>
 </body>
 </html>
